@@ -13,6 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 MAX_BODY = 65536
 ISSUE_HOURS = (4, 10, 16, 22)
+STALE_HOURS = 8                         # older than this, the forecast is stale
 
 _HOURS = range(13)                      # h = 0..12
 _PLACE_COUNT = 4
@@ -67,6 +68,11 @@ def _hour_stamp(value, name):
     except ValueError:
         raise ForecastRejected(f"bad time: {name}") from None
     return parsed.replace(tzinfo=timezone.utc)
+
+
+def age_hours(issue_time: str, now: datetime) -> float:
+    """Hours from a stored issue_time to `now` (aware UTC)."""
+    return (now - _hour_stamp(issue_time, "issue_time")).total_seconds() / 3600
 
 
 def _row(row):

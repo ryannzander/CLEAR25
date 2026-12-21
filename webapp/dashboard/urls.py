@@ -18,6 +18,9 @@ urlpatterns = [
     # Live wind-aware Toronto smoke forecast (isolated from alert engine): score + read
     path("api/refresh/forecast/", views.api_refresh_forecast),
     path("api/forecast/", views.api_forecast),
+    # MetLife PM2.5 forecast (made on a separate VM): store + read
+    path("api/refresh/metlife/", views.api_refresh_metlife),
+    path("api/metlife/", views.api_metlife),
     # Plan / Ontario smoke-plume tracker (isolated from alert engine)
     path("plan/", views.plan_page, name="plan"),
     path("api/plan/refresh/", views.api_plan_refresh),

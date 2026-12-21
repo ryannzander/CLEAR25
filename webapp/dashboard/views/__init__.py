@@ -68,6 +68,9 @@ from .plan import api_plan_refresh, api_plan_frames, plan_page, api_plan_fusion
 # Live wind-aware Toronto smoke forecast (read-only, isolated from the alert engine)
 from .forecast import api_refresh_forecast, api_forecast
 
+# MetLife PM2.5 forecast: ingest from the forecasting VM, and public read
+from .metlife import api_refresh_metlife, api_metlife
+
 # Export all for `from dashboard.views import *`
 __all__ = [
     # Landing
@@ -125,4 +128,7 @@ __all__ = [
     # Live smoke forecast
     "api_refresh_forecast",
     "api_forecast",
+    # MetLife forecast
+    "api_refresh_metlife",
+    "api_metlife",
 ]
