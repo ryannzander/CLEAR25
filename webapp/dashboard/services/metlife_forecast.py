@@ -1,4 +1,4 @@
-"""MetLife PM2.5 forecast cleaner -- validation and field whitelist. Stdlib only.
+"""MetLife PM2.5 forecast: cleaner (validation, field whitelist) and page context. Stdlib only.
 
 The forecast is made on a separate VM and ends up on a public page, so the bytes it
 sends are treated as untrusted: anything malformed is refused as a whole, and only the
@@ -8,6 +8,7 @@ fields named here are copied into the result.
 from __future__ import annotations
 
 import json
+import math
 import re
 from datetime import datetime, timedelta, timezone
 
@@ -168,4 +169,88 @@ def clean_forecast(raw: bytes, now: datetime) -> dict:
         "city": {key: _number(city[key], 0, 1, key) for key in _CITY_KEYS},
         "places": places,
         "forecast": rows,
+    }
+
+
+def _age_text(age):
+    hours = int(age)
+    if hours < 1:
+        return "less than an hour ago"
+    return "1 hour ago" if hours == 1 else f"{hours} hours ago"
+
+
+def _alert(rows):
+    """Text for the first hour that calls an alert (60 wins over 30), else None."""
+    for level in (60, 30):
+        for row in rows:
+            if row[f"call{level}"]:
+                return (f"Smoke alert: at least a 1 in 4 chance of reaching "
+                        f"{level} µg/m³ by {row['valid_new_york']}")
+    return None
+
+
+def _chart(rows, ymax):
+    """SVG point strings for one place, in a 300x120 viewBox (numbers only)."""
+    def x(h):
+        return 10 + h * (280 / 12)
+
+    def points(key, ordered):
+        # Negative values are drawn on the zero line so nothing leaves the plot.
+        return [f"{x(r['h']):.1f},{110 - max(r[key], 0) / ymax * 100:.1f}" for r in ordered]
+
+    def band(low, high):
+        return " ".join(points(high, rows) + points(low, rows[::-1]))
+
+    return {
+        "band90": band("q05", "q95"),
+        "band50": band("q25", "q75"),
+        "line": " ".join(points("q50", rows)),
+        "ymax": ymax,
+        "ticks": [
+            (round(x(r["h"])), " ".join(r["valid_new_york"].split()[-2:]))
+            for r in rows[::4]
+        ],
+    }
+
+
+def _card(name, rows, target, ymax):
+    peak = max(rows, key=lambda row: row["q50"])
+    return {
+        "name": name,
+        "now": round(rows[0]["q50"]),
+        "peak": round(peak["q50"]),
+        "peak_at": peak["valid_new_york"],
+        "low": round(peak["q05"]),
+        "high": round(peak["q95"]),
+        "alert": _alert(rows),
+        "monitor_hours": target.get("hours_with_a_monitor"),
+        "newest_hours_ago": target.get("newest_value_hours_ago"),
+        "svg": _chart(rows, ymax),
+    }
+
+
+def page_context(readings: dict | None, now: datetime) -> dict:
+    """Template context for /metlife/ from a stored (cleaned) forecast, or None."""
+    if readings is None:
+        return {"available": False}
+    rows = readings["forecast"]
+    age = age_hours(readings["issue_time"], now)
+    # One scale for all four charts, so the cards compare.
+    ymax = max(20, math.ceil(max(row["q95"] for row in rows) / 5) * 5)
+    city = readings["city"]
+    return {
+        "available": True,
+        "issued_new_york": rows[0]["valid_new_york"],     # h 0 is the issue hour
+        "age_text": _age_text(age),
+        "stale": age > STALE_HOURS,
+        "cards": [
+            _card(place, [row for row in rows if row["station"] == place],
+                  readings["targets"].get(place, {}), ymax)
+            for place in readings["places"]
+        ],
+        "chance30": [(w, round(city[f"p30_within{w}"] * 100)) for w in (3, 6, 12)],
+        "chance60": [(w, round(city[f"p60_within{w}"] * 100)) for w in (3, 6, 12)],
+        "notes": readings["notes"],
+        "details": {key: readings[key]
+                    for key in ("model", "created", "problems_while_reading")},
     }

@@ -1,4 +1,4 @@
-"""MetLife PM2.5 forecast: ingest from the forecasting VM, and public read.
+"""MetLife PM2.5 forecast: ingest from the forecasting VM, public read, and page.
 
 The forecast is made on a separate Linux VM, which POSTs it here. Validation lives in
 services/metlife_forecast.py. Writes only CachedResult(key="metlife_forecast"); never
@@ -10,6 +10,7 @@ import os
 
 from django.db import transaction
 from django.http import JsonResponse
+from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods
@@ -20,6 +21,7 @@ from ..services.metlife_forecast import (
     ForecastRejected,
     age_hours,
     clean_forecast,
+    page_context,
 )
 from .utils import timing_safe_token_compare
 
@@ -72,3 +74,12 @@ def api_metlife(request):
     age = age_hours(row.readings["issue_time"], timezone.now())
     return JsonResponse({**row.readings, "available": True,
                          "age_hours": round(age, 1), "stale": age > STALE_HOURS})
+
+
+@require_http_methods(["GET"])
+def metlife_page(request):
+    """Public server-rendered page for the latest MetLife forecast."""
+    row = CachedResult.objects.filter(key=METLIFE_KEY).first()
+    context = page_context(row.readings if row else None, timezone.now())
+    return render(request, "dashboard/metlife.html",
+                  {**context, "active_nav": "metlife"})
