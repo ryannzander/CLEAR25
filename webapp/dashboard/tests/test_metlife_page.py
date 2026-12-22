@@ -88,6 +88,32 @@ class MetlifePageTests(TestCase):
         self.assertContains(response, "&lt;script&gt;")
         self.assertNotContains(response, hostile)
 
+    def test_city_chance_lines(self):
+        response = self.get()
+        self.assertContains(
+            response, "30 µg/m³: 1% within 3 h · 2% within 6 h · 3% within 12 h")
+        self.assertContains(
+            response, "60 µg/m³: 0% within 3 h · 1% within 6 h · 1% within 12 h")
+
+    def test_details_block(self):
+        readings = _readings()
+        del readings["targets"]["Paterson"]
+        response = self.get(readings)
+        self.assertContains(response, "Model: tl_final, mean of 3 members, calibrated")
+        self.assertContains(response, readings["problems_while_reading"][0])
+        self.assertContains(
+            response,
+            "Jersey City: monitor values in 22 of the last 24 hours, newest 2 h ago")
+        self.assertContains(
+            response,
+            "Paterson: monitor values in — of the last 24 hours, newest — h ago")
+
+    def test_chart_names_its_place(self):
+        response = self.get()
+        for place in PLACES:
+            self.assertContains(
+                response, f'aria-label="12-hour PM2.5 forecast for {escape(place)}, highest')
+
     def test_nav_link(self):
         html = self.client.get(PAGE_URL).content.decode()
         self.assertRegex(html, r'<a href="/metlife/"[^>]*aria-current="page"')

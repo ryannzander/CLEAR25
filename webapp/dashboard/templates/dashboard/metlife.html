@@ -7,7 +7,7 @@
     .mf-sub { font-size: 14px; color: var(--text-secondary); margin-bottom: 20px; }
     .mf .mf-banner { border: 1px solid #eab308; background: rgba(234, 179, 8, 0.1); color: #fde047;
         border-radius: 12px; padding: 14px 18px; margin-bottom: 16px; font-weight: 700; }
-    .mf-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .mf-cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 16px; }
     .mf-card { background: var(--surface); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 16px; padding: 18px; }
     .mf-cards .mf-card { display: flex; flex-direction: column; gap: 8px; }
     .mf h2 { font-size: 15px; font-weight: 700; }
@@ -15,7 +15,9 @@
     .mf p, .mf li { font-size: 14px; color: var(--text-secondary); line-height: 1.6; }
     .mf-unit { font-size: 13px; font-weight: 500; color: var(--text-tertiary); }
     .mf svg { display: block; width: 100%; height: auto; }
-    .mf svg text { fill: var(--text-tertiary); font-size: 10px; }
+    /* Chart labels are HTML, not SVG text, so they stay 11px however wide the card is. */
+    .mf-scale { font-size: 11px; color: var(--text-tertiary); }
+    .mf-times { display: flex; justify-content: space-between; padding: 0 3.3%; }
     .mf-band90 { fill: rgba(246, 130, 31, 0.18); }
     .mf-band50 { fill: rgba(246, 130, 31, 0.38); }
     .mf-line { fill: none; stroke: #f6821f; stroke-width: 2; }
@@ -25,8 +27,11 @@
     .mf-block { margin-bottom: 16px; }
     .mf ul { padding-left: 20px; list-style: disc; margin: 8px 0; }
     .mf summary { cursor: pointer; font-weight: 700; font-size: 14px; }
-    @media (max-width: 700px) {
-        .mf-cards { grid-template-columns: 1fr; }
+    @media (min-width: 700px) {
+        .mf-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (min-width: 1500px) {
+        .mf-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); }
     }
 </style>
 {% endblock %}
@@ -46,17 +51,17 @@
             <h2>{{ card.name }}</h2>
             <p class="mf-now">now about {{ card.now }} <span class="mf-unit">µg/m³</span></p>
             <p>Highest {{ card.peak }} at {{ card.peak_at }}<br>likely {{ card.low }} to {{ card.high }} µg/m³</p>
-            <svg viewBox="0 0 300 120" role="img" aria-label="12-hour PM2.5 forecast, highest {{ card.peak }} micrograms per cubic metre">
+            <div class="mf-scale">{{ card.svg.ymax }} µg/m³</div>
+            <svg viewBox="0 0 300 112" role="img" aria-label="12-hour PM2.5 forecast for {{ card.name }}, highest {{ card.peak }} micrograms per cubic metre">
                 <polygon class="mf-band90" points="{{ card.svg.band90 }}" />
                 <polygon class="mf-band50" points="{{ card.svg.band50 }}" />
                 <polyline class="mf-line" points="{{ card.svg.line }}" />
                 <line class="mf-axis" x1="10" y1="110" x2="290" y2="110" />
                 <line class="mf-axis" x1="10" y1="10" x2="290" y2="10" stroke-dasharray="2 4" />
-                <text x="10" y="8">{{ card.svg.ymax }} µg/m³</text>
-                {% for x, label in card.svg.ticks %}
-                <text x="{{ x }}" y="120" text-anchor="{% if forloop.first %}start{% elif forloop.last %}end{% else %}middle{% endif %}">{{ label }}</text>
-                {% endfor %}
             </svg>
+            <div class="mf-scale mf-times">
+                {% for x, label in card.svg.ticks %}<span>{{ label }}</span>{% endfor %}
+            </div>
             {% if card.alert %}
             <p class="mf-alert">{{ card.alert }}</p>
             {% else %}
@@ -94,7 +99,7 @@
         <p>Monitor coverage:</p>
         <ul>
             {% for card in cards %}
-            <li>{{ card.name }}: hours with a monitor {{ card.monitor_hours|default_if_none:"—" }}, newest value hours ago {{ card.newest_hours_ago|default_if_none:"—" }}</li>
+            <li>{{ card.name }}: monitor values in {{ card.monitor_hours|default_if_none:"—" }} of the last 24 hours, newest {{ card.newest_hours_ago|default_if_none:"—" }} h ago</li>
             {% endfor %}
         </ul>
         {% if details.problems_while_reading %}
