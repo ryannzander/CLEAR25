@@ -13,6 +13,7 @@
     .mf h2 { font-size: 15px; font-weight: 700; }
     .mf-now { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
     .mf p, .mf li { font-size: 14px; color: var(--text-secondary); line-height: 1.6; }
+    .mf .mf-old { font-weight: 700; color: #fde047; }
     .mf-unit { font-size: 13px; font-weight: 500; color: var(--text-tertiary); }
     .mf svg { display: block; width: 100%; height: auto; }
     /* Chart labels are HTML, not SVG text, so they stay 11px however wide the card is. */
@@ -39,18 +40,21 @@
 <div class="mf">
     <h1>CLEAR MetLife smoke forecast</h1>
     {% if available %}
-    <p class="mf-sub">Issued {{ issued_new_york }} New York time · {{ age_text }} · fine-particle smoke (PM2.5), next 12 hours</p>
+    <p class="mf-sub">Issued {{ issued_new_york }} New York time · {{ age_text }} · fine-particle smoke (PM2.5), {% if stale %}12 hours from the issue time{% else %}next 12 hours{% endif %}</p>
 
     {% if stale %}
-    <p class="mf-banner" role="alert">This forecast is out of date. The newest one has not arrived.</p>
+    <p class="mf-banner" role="alert">This forecast is out of date. The newest one has not arrived.{% if window_passed %} The forecast's 12-hour window has passed.{% endif %}</p>
     {% endif %}
 
     <div class="mf-cards">
         {% for card in cards %}
         <section class="mf-card">
             <h2>{{ card.name }}</h2>
-            <p class="mf-now">now about {{ card.now }} <span class="mf-unit">µg/m³</span></p>
-            <p>Highest {{ card.peak }} at {{ card.peak_at }}<br>likely {{ card.low }} to {{ card.high }} µg/m³</p>
+            {% if stale %}
+            <p class="mf-old">Out of date: issued {{ issued_new_york }} New York time</p>
+            {% endif %}
+            <p class="mf-now">{% if stale %}at issue time{% else %}now{% endif %} about {{ card.now }} <span class="mf-unit">µg/m³</span></p>
+            <p>{% if stale %}Highest forecast{% else %}Highest{% endif %} {{ card.peak }} at {{ card.peak_at }}<br>likely {{ card.low }} to {{ card.high }} µg/m³</p>
             <div class="mf-scale">{{ card.svg.ymax }} µg/m³</div>
             <svg viewBox="0 0 300 112" role="img" aria-label="12-hour PM2.5 forecast for {{ card.name }}, highest {{ card.peak }} micrograms per cubic metre">
                 <polygon class="mf-band90" points="{{ card.svg.band90 }}" />
@@ -65,7 +69,7 @@
             {% if card.alert %}
             <p class="mf-alert">{{ card.alert }}</p>
             {% else %}
-            <p class="mf-quiet">No smoke alert in the next 12 hours</p>
+            <p class="mf-quiet">{% if stale %}No smoke alert was forecast for the 12 hours after it was issued{% else %}No smoke alert in the next 12 hours{% endif %}</p>
             {% endif %}
         </section>
         {% endfor %}
@@ -73,7 +77,7 @@
     <p class="mf-block">Charts, in New York time: the line is the middle estimate, the darker band holds half of the outcomes, the lighter band 9 in 10.</p>
 
     <section class="mf-card mf-block">
-        <h2>Chance that at least one place reaches a level</h2>
+        <h2>Chance that at least one place reaches a level{% if stale %}, counted from the issue time{% endif %}</h2>
         <p>30 µg/m³: {% for window, percent in chance30 %}{{ percent }}% within {{ window }} h{% if not forloop.last %} · {% endif %}{% endfor %}</p>
         <p>60 µg/m³: {% for window, percent in chance60 %}{{ percent }}% within {{ window }} h{% if not forloop.last %} · {% endif %}{% endfor %}</p>
     </section>
@@ -99,7 +103,7 @@
         <p>Monitor coverage:</p>
         <ul>
             {% for card in cards %}
-            <li>{{ card.name }}: monitor values in {{ card.monitor_hours|default_if_none:"—" }} of the last 24 hours, newest {{ card.newest_hours_ago|default_if_none:"—" }} h ago</li>
+            <li>{{ card.name }}: monitor values in {{ card.monitor_hours|default_if_none:"—" }} of the last 22 hours used, newest {{ card.newest_hours_ago|default_if_none:"—" }} h ago</li>
             {% endfor %}
         </ul>
         {% if details.problems_while_reading %}

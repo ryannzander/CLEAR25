@@ -141,7 +141,9 @@ class RateLimitMiddleware:
     # callable by external services (webhooks).
     EXEMPT_PREFIXES = (
         "/api/v1/subscribe/webhook/",   # signed HMAC webhook
-        "/api/refresh/",                # gated by CRON_SECRET (covers /api/refresh/eccc/)
+        # Secret-gated: CRON_SECRET endpoints (e.g. /api/refresh/eccc/) and
+        # METLIFE_PUBLISH_SECRET for /api/refresh/metlife/.
+        "/api/refresh/",
         "/api/plan/refresh/",           # gated by CRON_SECRET (plume ingest cron)
         "/api/v1/subscribe/test/",      # gated by CRON_SECRET (dev only)
     )

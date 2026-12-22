@@ -154,11 +154,44 @@ class CleanForecastTests(SimpleTestCase):
         data["forecast"][0]["call30"] = 0
         self.assertRejected(data)
 
-    def test_rejects_long_string(self):
+    def test_rejects_long_note(self):
         self.assertRejected(sample_forecast(notes=["x" * 301]))
 
-    def test_rejects_too_many_notes(self):
-        self.assertRejected(sample_forecast(problems_while_reading=["x"] * 11))
+    def test_accepts_thirty_notes(self):
+        notes = ["x" * 300] * 30
+        self.assertEqual(_clean(sample_forecast(notes=notes))["notes"], notes)
+
+    def test_rejects_thirty_one_notes(self):
+        self.assertRejected(sample_forecast(notes=["x"] * 31))
+
+    def test_many_problems_are_cut_to_twenty_and_a_count(self):
+        problems = [
+            f"smoke by height 2026-12-21 {hour:02d} UTC: no file" for hour in range(22)
+        ]
+        result = _clean(sample_forecast(problems_while_reading=problems))
+        self.assertEqual(
+            result["problems_while_reading"], problems[:20] + ["\u2026 and 2 more"])
+
+    def test_twenty_problems_get_no_count_line(self):
+        result = _clean(sample_forecast(problems_while_reading=["x"] * 20))
+        self.assertEqual(result["problems_while_reading"], ["x"] * 20)
+
+    def test_long_problem_is_cut(self):
+        result = _clean(sample_forecast(problems_while_reading=["x" * 700, "y" * 300]))
+        self.assertEqual(
+            result["problems_while_reading"], ["x" * 299 + "\u2026", "y" * 300])
+
+    def test_rejects_bad_problems(self):
+        for problems in ("x", None, [1], ["ok"] * 25 + ["\x00"], ["x" * 400 + "\ud800"]):
+            with self.subTest(problems=ascii(problems)[-20:]):
+                self.assertRejected(sample_forecast(problems_while_reading=problems))
+
+    def test_rejects_valid_time_not_matching_hour(self):
+        for index, stamp in ((0, "2026-12-21T23:00Z"), (30, "2026-12-21T22:00Z")):
+            with self.subTest(index=index):
+                data = sample_forecast()
+                data["forecast"][index]["valid_utc"] = stamp
+                self.assertRejected(data)
 
     def test_rejects_unstorable_text(self):
         for text in ("\x00", "\ud800"):

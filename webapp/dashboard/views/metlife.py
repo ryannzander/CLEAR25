@@ -13,7 +13,7 @@ from django.http import JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_http_methods, require_safe
 
 from ..models import CachedResult
 from ..services.metlife_forecast import (
@@ -47,7 +47,7 @@ def api_refresh_metlife(request):
         clean = clean_forecast(request.body, now)
     except ForecastRejected as exc:
         # The reason is built from our own field names, never from request values.
-        logger.info("metlife forecast rejected")
+        logger.info("metlife forecast rejected: %s", exc)
         return JsonResponse({"error": str(exc)}, status=400)
 
     issue_time = clean["issue_time"]
@@ -65,7 +65,7 @@ def api_refresh_metlife(request):
     return JsonResponse({"ok": True, "issue_time": issue_time})
 
 
-@require_http_methods(["GET"])
+@require_safe
 def api_metlife(request):
     """Public read of the latest MetLife forecast, with its age."""
     row = CachedResult.objects.filter(key=METLIFE_KEY).first()
@@ -76,7 +76,7 @@ def api_metlife(request):
                          "age_hours": round(age, 1), "stale": age > STALE_HOURS})
 
 
-@require_http_methods(["GET"])
+@require_safe
 def metlife_page(request):
     """Public server-rendered page for the latest MetLife forecast."""
     row = CachedResult.objects.filter(key=METLIFE_KEY).first()

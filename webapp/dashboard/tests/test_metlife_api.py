@@ -90,6 +90,11 @@ class IngestTests(MetlifeApiTestCase):
     def test_rejected_body_400_stores_nothing(self):
         self.assert_rejected(self.post(sample_forecast(test=True)))
 
+    def test_rejection_reason_is_logged(self):
+        with self.assertLogs("dashboard.views.metlife", "INFO") as logs:
+            self.post(sample_forecast(test=True))
+        self.assertIn("metlife forecast rejected: test is not false", logs.output[0])
+
     def test_non_utf8_body_400(self):
         self.assert_rejected(self.post(b"\xff\xfe"))
 
@@ -147,6 +152,9 @@ class ReadTests(MetlifeApiTestCase):
         self.assertIs(self.client.get(READ_URL).json()["stale"], False)
         self.now.return_value = _utc(2026, 12, 22, 6, 1)
         self.assertIs(self.client.get(READ_URL).json()["stale"], True)
+
+    def test_head_on_read_200(self):
+        self.assertEqual(self.client.head(READ_URL).status_code, 200)
 
     def test_post_on_read_405(self):
         self.assertEqual(self.client.post(READ_URL).status_code, 405)

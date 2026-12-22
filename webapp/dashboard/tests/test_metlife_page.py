@@ -13,6 +13,9 @@ from dashboard.tests.metlife_sample import PLACES, sample_forecast
 PAGE_URL = "/metlife/"
 STALE_BANNER = "This forecast is out of date"
 NO_ALERT = "No smoke alert in the next 12 hours"
+STALE_NO_ALERT = "No smoke alert was forecast for the 12 hours after it was issued"
+OUT_OF_DATE_LINE = "Out of date: issued"
+WINDOW_PASSED = "12-hour window has passed"
 QUANTILES = ("q05", "q25", "q50", "q75", "q95")
 
 
@@ -61,10 +64,41 @@ class MetlifePageTests(TestCase):
         self.assertContains(response, 'class="mf-line"', count=4)
         self.assertContains(response, NO_ALERT, count=4)
         self.assertNotContains(response, STALE_BANNER)
+        self.assertNotContains(response, OUT_OF_DATE_LINE)
+        self.assertNotContains(response, "at issue time")
 
     def test_page_stale(self):
         self.now.return_value = _utc(2026, 12, 22, 6, 1)     # issue + 8 h 1 min
-        self.assertContains(self.get(), STALE_BANNER)
+        response = self.get()
+        self.assertContains(response, STALE_BANNER)
+        self.assertContains(response, OUT_OF_DATE_LINE, count=4)
+        self.assertContains(response, "at issue time about 4")
+        self.assertContains(response, STALE_NO_ALERT, count=4)
+        self.assertNotContains(response, "now about")
+        self.assertNotContains(response, "in the next 12 hours")
+        self.assertNotContains(response, "next 12 hours")
+        self.assertNotContains(response, WINDOW_PASSED)
+
+    def test_page_older_than_the_window(self):
+        self.now.return_value = _utc(2026, 12, 22, 10, 0)    # exactly issue + 12 h
+        self.assertNotContains(self.get(), WINDOW_PASSED)
+        self.now.return_value = _utc(2026, 12, 22, 10, 1)
+        self.assertContains(self.client.get(PAGE_URL), WINDOW_PASSED)
+
+    def test_stale_alert_reads_as_past(self):
+        self.now.return_value = _utc(2026, 12, 22, 6, 1)
+        readings = _readings()
+        readings["forecast"][3]["call30"] = True
+        response = self.get(readings)
+        self.assertContains(
+            response,
+            "Smoke alert was forecast when issued: at least a 1 in 4 chance of "
+            "reaching 30 µg/m³ by Mon 21 Dec 08 PM")
+        self.assertNotContains(response, "Smoke alert: at least")
+        self.assertContains(response, STALE_NO_ALERT, count=3)
+
+    def test_head_on_page_200(self):
+        self.assertEqual(self.client.head(PAGE_URL).status_code, 200)
 
     def test_alert_text(self):
         readings = _readings()
@@ -103,10 +137,10 @@ class MetlifePageTests(TestCase):
         self.assertContains(response, readings["problems_while_reading"][0])
         self.assertContains(
             response,
-            "Jersey City: monitor values in 22 of the last 24 hours, newest 2 h ago")
+            "Jersey City: monitor values in 22 of the last 22 hours used, newest 2 h ago")
         self.assertContains(
             response,
-            "Paterson: monitor values in — of the last 24 hours, newest — h ago")
+            "Paterson: monitor values in — of the last 22 hours used, newest — h ago")
 
     def test_chart_names_its_place(self):
         response = self.get()

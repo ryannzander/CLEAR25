@@ -56,14 +56,16 @@ other secret-gated ingests).
   like the other secret-gated endpoints.
 - Validation, all or nothing (400 on any failure, nothing stored): body at most 64 KB; JSON that rejects `NaN`/`Infinity`;
   `test` must be exactly `false`; `issue_time` must match `YYYY-MM-DDTHH:00Z` with hour 04, 10, 16 or 22; exactly 52 forecast rows,
-  4 places x h 0..12, each number finite and the quantiles in order (q05 <= q25 <= q50 <= q75 <= q95); probabilities in 0..1; strings
-  length-capped. Only the fields listed above are kept (a whitelist); anything else in the body is dropped.
+  4 places x h 0..12, each `valid_utc` equal to `issue_time` + h hours, each number finite and the quantiles in order
+  (q05 <= q25 <= q50 <= q75 <= q95); probabilities in 0..1; strings length-capped. `notes` are caveats and are never cut: at most
+  30 of at most 300 characters each, or the body is refused. `problems_while_reading` are diagnostics, and a degraded day makes many
+  long ones, so they are cut instead: each to 300 characters ending in "…", the first 20 kept, then "… and N more". Only the fields listed above are kept (a whitelist); anything else in the body is dropped.
 - An `issue_time` older than the stored one is refused (409), so a delayed retry can never replace a newer forecast. The same
   `issue_time` again replaces it (safe retry).
 - Stored as `CachedResult(key="metlife_forecast")`, `readings` = the cleaned forecast plus `received` (server time).
 
 **`GET /api/metlife/`**: public read of the stored forecast plus `age_hours` (now minus `issue_time`). Before the first forecast it
-returns `{"available": false}`.
+returns `{"available": false}`. This and the page also answer `HEAD`.
 
 **`GET /metlife/`**: public page, server-rendered Django template, same dark style as `plan.html`.
 ```
@@ -78,10 +80,13 @@ CLEAR MetLife smoke forecast · issued Mon 21 Dec 5 PM New York · 2 h ago
 └──────────────────┘
 Chance at least one place reaches 30 ug/m3: 1% within 3 h · 2% within 6 h · 3% within 12 h   (same for 60)
 Please note: [every string in notes, always shown] · ug/m3 are hourly means · research forecast, not an official air-quality alert
-Details (folded): model name, created time, monitor coverage per place, problems_while_reading
+Details (folded): model name, created time, monitor coverage per place ("monitor values in N of the last 22 hours used, newest H h ago"), problems_while_reading
 ```
 - "now about" = q50 at h 0; "highest" = largest q50 over h 0..12 and its hour; "likely" = q25..q75 of that hour, all rounded to whole
   numbers. This matches the VM's `summary.txt`.
+- A stale forecast (more than 8 h old) must not read as current: each card adds an "Out of date" line, says "at issue time about"
+  instead of "now about", and words the alert or no-alert line as what was forecast when issued. Past 12 h the banner also says the
+  forecast's 12-hour window has passed.
 - Charts are inline SVG drawn in the template from the stored numbers. No chart library and no new JavaScript; the page works with
   JavaScript off. All text goes through Django's auto-escaping.
 - No forecast stored yet: the page says the first forecast has not arrived.
@@ -97,7 +102,8 @@ Details (folded): model name, created time, monitor coverage per place, problems
   `https://clear25.xyz/api/refresh/metlife/` (the custom domain is not behind Vercel's login protection), timeout 30 s, up to 4 tries
   with 1, 2 and 4 minutes between them. Retries on network errors and 5xx; stops on 4xx (a 409 means the site already has a newer one,
   which is fine). Each attempt's time and HTTP status (never the body or the key) is appended to
-  `/srv/clear_live/manual_logs/publish.log`.
+  `/srv/clear_live/manual_logs/publish.log`. On an HTTP error the site's `error` text is added, cut to 80 characters. A URL that
+  is not `https://` is refused without a request.
 - `config.json` `after_collection` changes from `predict_live.py` to the wrapper. Backup kept first. The publish adds at most about
   8 minutes to the collector's existing 3000 s hook timeout.
 - `--test-without-model` writes elsewhere and never updates `latest.json`; the site also refuses `test: true`. Two locks on that door.
