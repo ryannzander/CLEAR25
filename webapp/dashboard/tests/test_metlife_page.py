@@ -100,12 +100,12 @@ class PageContextTests(TestCase):
     def test_peak_and_range(self):
         readings = _readings()
         row = readings["forecast"][5]
-        row.update(q05=2.4, q50=40.6, q75=50.0, q95=71.7)
+        row.update(q05=2.4, q25=20.4, q50=40.6, q75=50.7, q95=71.7)
         card = page_context(readings, NOW)["cards"][0]
         self.assertEqual(card["now"], 4)
         self.assertEqual(card["peak"], 41)
         self.assertEqual(card["peak_at"], row["valid_new_york"])
-        self.assertEqual((card["low"], card["high"]), (2, 72))
+        self.assertEqual((card["low"], card["high"]), (20, 51))
 
     def test_shared_ymax(self):
         readings = _readings()

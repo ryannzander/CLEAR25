@@ -107,7 +107,7 @@ A stdlib-only publisher plus a bash wrapper on the VM replace the collector's `a
   - `test_alert_text` – one row with `call30: true` at h 3 → card shows "Smoke alert" and that row's `valid_new_york` hour; others "No smoke alert in the next 12 hours".
   - `test_place_name_escaped` – stored station `<script>x</script>` → response has `&lt;script&gt;` and no raw `<script>x`.
   - `test_chart_all_zero` – every quantile 0 → `ymax == 20`, `svg.line` has 13 points, no exception.
-  - `test_peak_and_range` – `peak`/`peak_at` = max q50 and its `valid_new_york`; `low`/`high` = rounded q05/q95 of that hour; `now` = rounded q50 at h 0.
+  - `test_peak_and_range` – `peak`/`peak_at` = max q50 and its `valid_new_york`; `low`/`high` = rounded q25/q75 of that hour; `now` = rounded q50 at h 0.
   - `test_nav_link` – `/metlife/` response contains `href="/metlife/"` with `aria-current="page"`.
 - [ ] **Step 2: Run** `manage.py test dashboard.tests.test_metlife_page` – FAIL.
 - [ ] **Step 3: Implement** `page_context` and the template. One shared `ymax = max(20, ceil(max q95 over all rows / 5) * 5)` so cards compare. SVG viewBox `0 0 300 120`, x = 10 + h*(280/12), y = 110 - v/ymax*100. `issued_new_york` = h-0 row's `valid_new_york` (equals the issue hour). `chance30/60` = list of `(window, percent)` for 3/6/12 h, percent rounded to whole numbers. Alert: first row with `call60` true wins over `call30`; text "Smoke alert: at least a 1 in 4 chance of reaching {30|60} µg/m³ by {time}". Details block uses `<details>`; it lists model, created, monitor coverage per place (`—` when a place has no targets entry), problems_while_reading. Style: reuse base_app look; cards in a CSS grid, one column under 700 px. No `|safe` filter anywhere.

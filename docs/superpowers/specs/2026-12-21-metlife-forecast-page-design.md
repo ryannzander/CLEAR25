@@ -80,7 +80,7 @@ Chance at least one place reaches 30 ug/m3: 1% within 3 h · 2% within 6 h · 3%
 Please note: [every string in notes, always shown] · ug/m3 are hourly means · research forecast, not an official air-quality alert
 Details (folded): model name, created time, monitor coverage per place, problems_while_reading
 ```
-- "now about" = q50 at h 0; "highest" = largest q50 over h 0..12 and its hour; "likely" = q05..q95 of that hour, all rounded to whole
+- "now about" = q50 at h 0; "highest" = largest q50 over h 0..12 and its hour; "likely" = q25..q75 of that hour, all rounded to whole
   numbers. This matches the VM's `summary.txt`.
 - Charts are inline SVG drawn in the template from the stored numbers. No chart library and no new JavaScript; the page works with
   JavaScript off. All text goes through Django's auto-escaping.
